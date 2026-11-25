@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HANGING WEIGHT</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; color: #d8d2c0; font-family: "Courier New", Courier, monospace; user-select: none; -webkit-user-select: none; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; }
+  #stage { position: relative; width: min(100vw, 177.5vh); height: min(100vh, 56.34vw); overflow: hidden; font-size: min(1.55vw, 2.75vh); }
+  canvas#view { width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  canvas#fx { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+  .layer { position: absolute; inset: 0; pointer-events: none; }
+  #hud .obj { position: absolute; left: 2.2em; top: 1.6em; max-width: 26em; font-size: 0.95em; letter-spacing: 0.08em; text-shadow: 0.1em 0.1em 0 #000; opacity: 0; transition: opacity 0.8s; }
+  #hud .obj b { display: block; color: #8a8474; font-size: 0.72em; letter-spacing: 0.3em; margin-bottom: 0.3em; }
+  #hud .sub { position: absolute; left: 50%; bottom: 11%; transform: translateX(-50%); width: 76%; text-align: center; font-size: 1.12em; line-height: 1.35; text-shadow: 0.1em 0.1em 0 #000, 0 0 0.6em #000; }
+  #hud .sub i { color: #9aa68a; font-style: normal; letter-spacing: 0.1em; }
+  #hud .hint { position: absolute; left: 50%; top: 16%; transform: translateX(-50%); width: 70%; text-align: center; font-size: 0.9em; color: #c8b060; letter-spacing: 0.1em; text-shadow: 0.1em 0.1em 0 #000; opacity: 0; transition: opacity 0.6s; }
+  #hud .prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); text-align: center; font-size: 0.95em; letter-spacing: 0.14em; text-shadow: 0.1em 0.1em 0 #000; display: none; }
+  #hud .prompt kbd { display: inline-block; border: 0.12em solid #d8d2c0; padding: 0 0.42em; margin-right: 0.5em; font-family: inherit; background: rgba(0,0,0,0.5); }
+  #hud .prompt .bar { height: 0.3em; width: 9em; margin: 0.45em auto 0; background: rgba(0,0,0,0.6); border: 0.08em solid #6a6658; display: none; }
+  #hud .prompt .bar div { height: 100%; width: 0; background: #d8d2c0; }
+  #hud .dot { position: absolute; left: 50%; top: 50%; width: 0.22em; height: 0.22em; margin: -0.11em; background: rgba(216,210,192,0.5); }
+  #hud .batt { position: absolute; left: 2.2em; bottom: 1.8em; display: flex; align-items: center; gap: 0.22em; opacity: 0.85; }
+  #hud .batt span { width: 0.55em; height: 1.05em; background: #d8d2c0; }
+  #hud .batt span.off { background: rgba(216,210,192,0.14); }
+  #hud .batt em { font-style: normal; font-size: 0.68em; letter-spacing: 0.2em; margin-left: 0.6em; color: #8a8474; }
+  #hud .stam { position: absolute; left: 2.2em; bottom: 1.1em; width: 7.4em; height: 0.2em; background: rgba(216,210,192,0.14); opacity: 0; transition: opacity 0.4s; }
+  #hud .stam div { height: 100%; background: #b8b4a0; width: 100%; }
+  #locker { display: none; background: repeating-linear-gradient(to bottom, #050505 0, #050505 13%, transparent 13%, transparent 15.2%, #050505 15.2%); }
+  #locker::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to right, #030303 0, #030303 16%, transparent 22%, transparent 78%, #030303 84%); }
+  #locker .breath { position: absolute; z-index: 2; left: 50%; bottom: 9%; transform: translateX(-50%); text-align: center; font-size: 0.85em; letter-spacing: 0.16em; color: #b8b4a0; }
+  #locker .breath .bar { width: 12em; height: 0.3em; border: 0.08em solid #6a6658; margin: 0.5em auto 0; }
+  #locker .breath .bar div { height: 100%; background: #b8b4a0; }
+  .screen { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: rgba(0,0,0,0.86); pointer-events: auto; }
+  .screen.show { display: flex; }
+  #title { background: #000 radial-gradient(ellipse at 50% 38%, #1c0707 0, #000 62%); }
+  #title h1 { font-family: Impact, "Arial Narrow Bold", "Haettenschweiler", sans-serif; font-weight: normal; font-size: 6.4em; letter-spacing: 0.06em; margin: 0; color: #c8c2b0; transform: scaleY(1.45); text-shadow: 0.03em 0.03em 0 #5a0c0c; line-height: 1; }
+  #title h1 span { color: #8a1010; }
+  #title .logo { width: 37%; image-rendering: pixelated; image-rendering: crisp-edges; animation: sway 7s ease-in-out infinite; transform-origin: 50% 0; }
+  @keyframes sway { 0%, 100% { transform: rotate(-0.7deg); } 50% { transform: rotate(0.7deg); } }
+  #title .tag { margin-top: 0.9em; letter-spacing: 0.42em; font-size: 0.82em; color: #8a8474; }
+  #title .night { margin-top: 0.9em; font-size: 1.05em; letter-spacing: 0.3em; color: #b8a070; }
+  #title .btn { margin-top: 0.9em; }
+  .btn { margin-top: 1.5em; font: inherit; font-size: 1.05em; letter-spacing: 0.3em; color: #d8d2c0; background: none; border: 0.1em solid #6a6658; padding: 0.55em 1.6em; cursor: pointer; }
+  .btn:hover { background: #d8d2c0; color: #000; }
+  .small { font-size: 0.66em; letter-spacing: 0.14em; color: #6a6658; margin-top: 1em; line-height: 1.7; max-width: 46em; }
+  #title .keys { margin-top: 0.8em; }
+  .keys { margin-top: 1.4em; font-size: 0.74em; letter-spacing: 0.12em; color: #8a8474; line-height: 1.9; }
+  .keys b { color: #d8d2c0; font-weight: normal; border: 0.1em solid #5a5648; padding: 0 0.4em; margin: 0 0.25em 0 0.9em; }
+  #paper .sheet { background: #d6cfb8; color: #1e1a14; width: 30em; max-width: 78%; padding: 1.8em 2.1em; text-align: left; font-size: 0.98em; line-height: 1.55; white-space: pre-wrap; transform: rotate(-0.8deg); box-shadow: 0 0 3em #000; position: relative; }
+  #paper .sheet::after { content: ""; position: absolute; right: 8%; bottom: 10%; width: 4.2em; height: 3.2em; background: radial-gradient(ellipse, rgba(90,10,10,0.75) 0, rgba(90,10,10,0.5) 45%, transparent 70%); }
+  #paper .sheet.card { font-family: "Courier New", monospace; width: 22em; background: #cdbf98; transform: rotate(1.2deg); }
+  #paper .sheet.card h3 { margin: 0 0 0.2em; font-size: 0.86em; letter-spacing: 0.16em; border-bottom: 0.14em solid #1e1a14; padding-bottom: 0.3em; }
+  #paper .sheet.card .row { display: flex; justify-content: space-between; border-bottom: 0.06em dotted #5a5038; font-size: 0.9em; }
+  #paper .sheet.card .row.now { color: #8a1010; font-weight: bold; }
+  #paper .cont { margin-top: 1.5em; font-size: 0.78em; letter-spacing: 0.24em; color: #8a8474; }
+  #dead { background: #000; }
+  #dead .stamp { border: 0.3em double #8a1010; color: #a81414; padding: 1em 2.2em; transform: rotate(-4deg); font-size: 1.25em; letter-spacing: 0.16em; line-height: 1.8; }
+  #dead .stamp big { display: block; font-family: Impact, sans-serif; font-size: 2.3em; letter-spacing: 0.1em; line-height: 1.15; }
+  #dead p, #end p { color: #8a8474; font-size: 0.88em; letter-spacing: 0.14em; margin: 2em 0 0; line-height: 1.8; max-width: 40em; }
+  #end { background: #000; }
+  #end h2 { font-family: Impact, sans-serif; font-weight: normal; font-size: 3.2em; letter-spacing: 0.1em; margin: 0; color: #c8c2b0; }
+  #pause h2 { font-family: Impact, sans-serif; font-weight: normal; font-size: 2.6em; letter-spacing: 0.14em; margin: 0 0 0.4em; }
+  #pause label { display: block; font-size: 0.8em; letter-spacing: 0.2em; color: #8a8474; margin-top: 1.2em; }
+  #pause input { width: 16em; accent-color: #8a1010; }
+  #load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: #000; letter-spacing: 0.4em; font-size: 0.9em; color: #6a6658; }
+
+  #stage.playing { cursor: none; }
+  #hud .gun { position: absolute; right: 2.2em; bottom: 1.6em; font-size: 0.8em; letter-spacing: 0.16em; color: #b8b4a0; text-align: right; display: none; }
+  #hud .gun b { display: inline-block; width: 0.5em; height: 1.3em; background: #c8a030; margin-left: 0.25em; vertical-align: middle; }
+  #hud .gun b.off { background: rgba(200,160,48,0.18); }
+  #hud .opt { display: block; margin-top: 0.5em; font-size: 0.78em; color: #b8a070; letter-spacing: 0.1em; }
+  #toast { position: absolute; left: 2.2em; bottom: 4.6em; max-width: 24em; background: rgba(8,10,8,0.82); border-left: 0.25em solid #7aa66a; padding: 0.55em 0.9em; font-size: 0.88em; line-height: 1.35; color: #cfe0c4; opacity: 0; transition: opacity 0.4s; pointer-events: none; }
+  #toast i { display: block; font-style: normal; font-size: 0.72em; letter-spacing: 0.2em; color: #7aa66a; margin-bottom: 0.2em; }
+  #book { display: none; background: rgba(0,0,0,0.45); }
+  #book .pad { position: absolute; left: 4%; top: 6%; height: 88%; aspect-ratio: 480 / 440; transform: rotate(-1.2deg); box-shadow: 0 0 2.5em #000; }
+  #book canvas { width: 100%; height: 100%; display: block; }
+  #book .ph { position: absolute; right: 4%; top: 9%; width: 27%; height: 80%; background: #0b0f0c; border: 0.5em solid #1a1c1a; border-radius: 1.2em; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 0.7em; box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+  #book .ph h4 { position: absolute; top: 0; left: 0; right: 0; margin: 0; padding: 0.7em; font-size: 0.7em; letter-spacing: 0.14em; color: #7a8a74; background: #111611; font-weight: normal; }
+  #book .ph p { margin: 0.35em 0 0; padding: 0.5em 0.7em; background: #1f2a20; color: #d4e2cc; border-radius: 0.8em 0.8em 0.8em 0.15em; font-size: 0.72em; line-height: 1.35; align-self: flex-start; max-width: 92%; }
+  #book .ph p.me { background: #24303c; align-self: flex-end; border-radius: 0.8em 0.8em 0.15em 0.8em; }
+  #book .ph p.old { opacity: 0.55; }
+  #book .tip { position: absolute; left: 0; right: 0; bottom: 1.2%; text-align: center; font-size: 0.72em; letter-spacing: 0.2em; color: #8a8474; }
+  #story { background: #000; }
+  #story canvas { width: 62%; image-rendering: pixelated; image-rendering: crisp-edges; border: 0.35em solid #2a2016; box-shadow: 0 0 3em #000; }
+  #story .txt { width: 62%; margin-top: 1.4em; font-family: Georgia, "Times New Roman", serif; font-size: 1.22em; line-height: 1.5; color: #d6cba8; min-height: 4.6em; font-style: italic; }
+  #story .txt.type { font-family: "Courier New", monospace; font-style: normal; font-size: 1em; letter-spacing: 0.1em; color: #b8b4a0; white-space: pre-line; }
+  .modal .box { background: #23261f; border: 0.2em solid #0e0f0c; padding: 1.4em 1.8em; box-shadow: 0 0 3em #000; }
+  #keypad .disp { background: #0a140c; color: #46ff5a; font-size: 1.8em; letter-spacing: 0.5em; padding: 0.3em 0.2em 0.3em 0.6em; margin-bottom: 0.6em; min-height: 1.3em; text-align: center; }
+  #keypad .keys3 { display: grid; grid-template-columns: repeat(3, 3.2em); gap: 0.4em; }
+  #keypad button, #panel button { font: inherit; font-size: 1.1em; color: #d8d2c0; background: #3a3d34; border: 0.12em solid #14150f; padding: 0.55em 0; cursor: pointer; }
+  #keypad button:active, #panel button:active { background: #55584c; }
+  #panel .sw { display: grid; grid-template-columns: repeat(4, 6.2em); gap: 0.7em; margin-bottom: 1em; }
+  #panel .sw button { padding: 1.6em 0 0.5em; position: relative; font-size: 0.72em; letter-spacing: 0.08em; }
+  #panel .sw button::before { content: ""; position: absolute; left: 50%; top: 0.5em; width: 1em; height: 1.6em; margin-left: -0.5em; background: #14150f; box-shadow: inset 0 -0.8em 0 #7a2018; }
+  #panel .sw button.on::before { box-shadow: inset 0 0.8em 0 #3ad050; }
+  #panel #throw { width: 100%; background: #7a2018; letter-spacing: 0.2em; }
+  .modal .lbl { font-size: 0.72em; letter-spacing: 0.2em; color: #8a8474; margin-bottom: 0.9em; }
+  .diff { margin-top: 0.9em; display: flex; gap: 0.6em; align-items: center; font-size: 0.78em; letter-spacing: 0.2em; color: #8a8474; }
+  .diff button { font: inherit; color: #8a8474; background: none; border: 0.1em solid #3a382e; padding: 0.4em 1em; cursor: pointer; letter-spacing: 0.2em; }
+  .diff button.on { color: #000; background: #c8c2b0; border-color: #c8c2b0; }
+  #title label { font-size: 0.7em; letter-spacing: 0.2em; color: #6a6658; margin-top: 1em; }
+  #title input { width: 12em; accent-color: #8a1010; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <canvas id="view" width="426" height="240"></canvas>
+  <canvas id="fx" width="213" height="120"></canvas>
+  <div id="locker" class="layer"><div class="breath"><span id="breathTxt">HOLD [SPACE] TO HOLD YOUR BREATH</span><div class="bar"><div id="breathBar"></div></div><div style="margin-top:0.8em;color:#6a6658">[E] STEP OUT</div></div></div>
+  <div id="hud" class="layer">
+    <div class="obj" id="obj"><b>WORK ORDER</b><span></span><span class="opt" id="opt"></span></div>
+    <div class="hint" id="hint"></div>
+    <div class="dot" id="dot"></div>
+    <div class="prompt" id="prompt"><kbd>E</kbd><span></span><div class="bar"><div></div></div></div>
+    <div class="sub" id="sub"></div>
+    <div class="batt" id="batt"><span></span><span></span><span></span><span></span><span></span><em>R CRANK</em></div>
+    <div class="stam" id="stam"><div></div></div>
+    <div class="gun" id="gun"></div>
+    <div id="toast"></div>
+  </div>
+  <div id="book" class="layer">
+    <div class="pad"><canvas id="sketch" width="480" height="440"></canvas></div>
+    <div class="ph"><h4>GRETA</h4><div id="msgs" style="display:flex;flex-direction:column"></div></div>
+    <div class="tip">[TAB] PUT IT AWAY</div>
+  </div>
+  <div id="keypad" class="screen modal"><div class="box"><div class="lbl">FOREMAN &mdash; ENTER CODE</div><div class="disp" id="kpDisp"></div><div class="keys3" id="kpKeys"></div></div><div class="cont" style="margin-top:1.2em;font-size:0.78em;letter-spacing:0.24em;color:#8a8474">[ESC] STEP BACK</div></div>
+  <div id="panel" class="screen modal"><div class="box"><div class="lbl">MAINS &mdash; NIGHT CIRCUIT</div><div class="sw" id="swRow"></div><button id="throw">THROW MAIN BREAKER</button></div><div class="cont" style="margin-top:1.2em;font-size:0.78em;letter-spacing:0.24em;color:#8a8474">[ESC] STEP BACK</div></div>
+  <div id="story" class="screen"><canvas id="storyCv" width="320" height="180"></canvas><div class="txt" id="storyTxt"></div><div class="cont" style="margin-top:1em;font-size:0.72em;letter-spacing:0.24em;color:#6a6658">CLICK TO TURN THE PAGE &nbsp;&middot;&nbsp; [ESC] SKIP</div></div>
+  <div id="paper" class="screen"><div class="sheet" id="sheet"></div><div class="cont">[E] PUT IT DOWN</div></div>
+  <div id="pause" class="screen">
+    <h2 id="pauseT">PAUSED</h2>
+    <button class="btn" id="resume">RESUME</button>
+    <label>MOUSE SENSITIVITY<br><input id="sens" type="range" min="0.3" max="2.5" step="0.05" value="1"></label>
+    <label>VOLUME<br><input id="vol" type="range" min="0" max="1" step="0.05" value="0.85"></label>
+    <div class="keys"><b>WASD</b>move<b>SHIFT</b>run<b>C</b>sneak<b>F</b>light<b>R</b>crank<b>E</b>use<b>TAB</b>sketchbook<b>CLICK</b>fire<b>SPACE</b>hold breath</div>
+    <button class="btn" id="restart" style="font-size:0.8em">BACK TO TITLE</button>
+  </div>
+  <div id="dead" class="screen">
+    <div class="stamp"><span id="deadNo">CARCASS #0004</span><big id="deadGrade">CUTTER</big>HANGING WEIGHT 61.2 KG</div>
+    <p id="deadTxt"></p>
+    <button class="btn" id="again">CLOCK IN AGAIN</button>
+  </div>
+  <div id="end" class="screen">
+    <h2>YOU CLOCKED OUT</h2>
+    <p id="endTxt"></p>
+    <button class="btn" id="endBtn">BACK TO TITLE</button>
+  </div>
+  <div id="title" class="screen show">
+    <img class="logo" src="assets/ui/title.png" alt="HANGING WEIGHT">
+    <div class="tag">A NIGHT SHIFT AT DUNMORE PROVISIONS</div>
+    <div class="night" id="nightTxt">NIGHT 4</div>
+    <div class="diff" id="diff">DIFFICULTY <button data-d="easy">EASY</button><button data-d="normal">NORMAL</button><button data-d="hard">HARD</button></div>
+    <button class="btn" id="start">CLOCK IN</button>
+    <label>MOUSE SENSITIVITY <input id="sens0" type="range" min="0.3" max="2.5" step="0.05" value="1"></label>
+    <div class="keys"><b>WASD</b>move<b>MOUSE</b>look<b>SHIFT</b>run<b>C</b>sneak<b>F</b>flashlight<b>R</b>crank<b>E</b>use<b>TAB</b>sketchbook</div>
+    <div class="small">Headphones recommended. Contains blood, gore, flashing lights and loud noises.<br>Your light keeps your head straight. Your light also tells him where you are.</div>
+  </div>
+  <div id="load">THAWING&hellip;</div>
+</div></div>
+<script src="lib/three.min.js"></script>
+<script src="js/gfx.js?v=11"></script>
+<script src="js/map.js?v=11"></script>
+<script src="js/audio.js?v=11"></script>
+<script src="js/grader.js?v=11"></script>
+<script src="js/game.js?v=11"></script>
+</body>
+</html>
