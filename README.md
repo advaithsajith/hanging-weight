@@ -30,6 +30,13 @@ follows the mouse with no button held and keeps turning at the screen edges.
 Optional: Halloran's shotgun, three parts (locker 9, blast freezer, office desk). It staggers him for
 about 3 seconds and can knock him into the open hopper. More shells are in the rendering room.
 
+## DLC: Greta's Walk
+Second button on the title screen. The same night as Greta: in through the stock gate and down the chute,
+phone light only. Click fires a camera flash that staggers him (4 charges, one back every 22 s). In Cooler 2,
+read the tags on the wrapped bodies until you find the one still breathing (random each run), hold E to cut
+him down, then carry him back up the chute: no running, no lockers. Stages 11-13; retry resumes from the
+carry. Test with `HW.dbg.startDLC(11)` or `HW.dbg.startDLC(13)`.
+
 ## Systems
 - Difficulty (title screen): Easy / Normal / Hard scale his speed, sight, suspicion, wind-up, stun time,
   how long he hangs in the hopper, your hits (3 on Easy), sanity drain, battery drain and breadcrumbs.

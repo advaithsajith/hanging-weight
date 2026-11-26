@@ -21,6 +21,7 @@
   const gun = S.gun = { r: false, b: false, s: false, built: false, loaded: 0, shells: 0, reloadT: 0, kick: 0 };
   const BS = S.boss = { powered: false, guardUp: false, plateT: 0, tilt: 0, inPit: false, done: false, grindAt: 0, vents: [0, 2, 4], kill: null };
   const K = {};
+  const DLC = S.dlcS = { on: false, pick: 0, found: false, carry: false, flash: 4, flashT: 0, cp: 11, tags: [] };
   const ph = { on: false, x: 0, z: 0, yaw: 0, mode: 'stand', lit: 0, away: 0, life: 0, path: null };
   const eyes = { on: false, life: 0 };
   const night = () => 4 + store.get('deaths');
@@ -59,7 +60,7 @@
     if (S.objT > 0) { S.objT -= dt; if (S.objT <= 0) $('obj').style.opacity = 0.5; }
     if (S.toastT > 0) { S.toastT -= dt; if (S.toastT <= 0) $('toast').style.opacity = 0; }
   }
-  function renderSub() { const s = S.subCur; $('sub').innerHTML = (s.who ? '<i' + (s.who === 'GRETA' ? ' style="color:#8ab4d8"' : '') + '>' + s.who + ':</i> ' : '') + garble(s.text).replace(/</g, '&lt;'); }
+  function renderSub() { const s = S.subCur; $('sub').innerHTML = (s.who ? '<i' + (s.who === 'GRETA' ? ' style="color:#8ab4d8"' : s.who === 'HANS' ? ' style="color:#c8b070"' : '') + '>' + s.who + ':</i> ' : '') + garble(s.text).replace(/</g, '&lt;'); }
   // text message from Greta (me = true for Hans's replies)
   function text(body, me) {
     S.msgs.push({ body, me: !!me }); if (S.msgs.length > 40) S.msgs.shift(); renderMsgs();
@@ -150,6 +151,7 @@
     furnaceMesh = HW.dynGroup(() => B.card('fire', 0, -0.5, 0, 1.3, 1.0, -1.571), { emis: 0 }); furnaceMesh.position.set(M.furnace.x - 0.04, M.furnace.y, M.furnace.z); sc.add(furnaceMesh);
     M.vents.forEach(v => { const g = HW.dynGroup(() => { B.card('steam', 0, 0, 0, 0.9, 2.6, 0); B.card('steam', 0, 0, 0, 0.9, 2.6, 1.571); }, { emis: 0.25 }); g.position.set(v.x, 0, v.z); g.visible = false; sc.add(g); steam.push(g); });
     const pg = new THREE.PlaneGeometry(0.16, 0.16), pm = HW.dynMat('gore', { emis: 0.5 }); for (let i = 0; i < 36; i++) { const me = new THREE.Mesh(pg, pm); me.visible = false; me.frustumCulled = false; sc.add(me); gore.push({ me, vx: 0, vy: 0, vz: 0, life: 0 }); }
+    slots.forEach((o, i) => { const t = { id: 'gtag' + i, x: o.x + 0.55, y: 1.0, z: o.z, r: 1.5, label: 'READ THE TAG', hold: 0, on: false }; M.INT.push(t); DLC.tags.push(t); });
     vis = new Uint8Array(W * H);
   }
   function setHuman(o, h) { o.human = h; o.pig.visible = !h; o.hum.visible = h; }
@@ -207,6 +209,7 @@
 
   // ---------- story ----------
   const OBJ = ['Go in through the staff door.', 'Clock in. Time clock, by the desk.', 'Restore power — breaker room, off the main hall.', 'Mop the spill — CUTTING ROOM (1 of 3)', 'Mop the spill — KILL FLOOR (2 of 3)', 'Mop the spill — COOLER 2 (3 of 3)', 'RUN.', 'Foreman’s keys — OFFICE, past the kill floor. The door has a keypad.', 'RENDERING ROOM, south end of the main hall. Start the render line.', 'Raise the hopper guard — wheel on the west wall.', 'Go home. Kill floor → knock box → up the chute → stock gate.'];
+  OBJ[11] = 'Down the chute. He is in COOLER 2, on the rail with the others.'; OBJ[12] = 'One of them is still breathing. Read the tags.'; OBJ[13] = 'Carry him out. The way you came: kill floor, chute, stock gate.';
   const door = id => M.doors.find(d => d.id === id);
   const intr = id => M.INT.find(o => o.id === id);
   function setStage(n) { S.stage = n; objective(OBJ[n]); refreshInts(); S.crT2 = 0; }
@@ -215,7 +218,9 @@
     intr('clock').on = st === 1; intr('breaker').on = st === 2;
     intr('site1').on = st === 3; intr('site2').on = st === 4; intr('site3').on = st === 5;
     intr('key').on = st === 7; intr('note_radio').on = st !== 7;
-    intr('locker9').on = st >= 2 && !gun.r; intr('part_b').on = st >= 3 && !gun.b; intr('part_s').on = !gun.s;
+    intr('locker9').on = st >= 2 && !gun.r && !DLC.on; intr('part_b').on = st >= 3 && !gun.b && !DLC.on; intr('part_s').on = !gun.s && !DLC.on;
+    intr('tag').on = !DLC.on;
+    DLC.tags.forEach((o, i) => { o.on = DLC.on && (st === 11 || st === 12) && !(DLC.found && i !== DLC.pick); o.label = DLC.found && i === DLC.pick ? 'CUT HIM DOWN' : 'READ THE TAG'; o.hold = DLC.found && i === DLC.pick ? 3 : 0; });
     intr('rbreaker').on = st === 8; intr('wheel').on = st === 9 && !BS.guardUp && !BS.done; intr('lever').on = st === 9 && BS.guardUp && !BS.done;
     shellBoxes.forEach(b => { b.o.on = gun.built && b.g.visible; });
     partB.visible = !gun.b;
@@ -358,6 +363,61 @@
     $('endTxt').innerHTML = 'NIGHT ' + night() + '. The first card in the rack with an OUT punch.<br><br>' + n + ' of you are still hanging in Cooler 2.<br><br><span style="color:#8ab4d8">GRETA: I followed the crumbs. Come on. Don’t look back at it.</span><br><br><span style="color:#9aa68a">The radio in your pocket has no battery in it. It says: Same time tomorrow.</span>';
     $('end').classList.add('show');
   }
+
+  // ================= DLC: GRETA'S WALK =================
+  function startDLC(st) {
+    resetRun(0, true); S.timers = []; S.subQ = []; $('hint').style.opacity = 0;
+    DLC.on = true; DLC.cp = st || 11; DLC.pick = Math.floor(Math.random() * slots.length); DLC.found = false; DLC.carry = false; DLC.flash = 4;
+    setPower(false, true); spills.forEach(x => x.visible = false); keyMesh.visible = false; partB.visible = false;
+    for (const id of ['knock', 'exit', 'coolW', 'coolE', 'cutN', 'freezer', 'office']) door(id).locked = null;
+    door('entry').locked = 'Chained. From the outside.'; door('exit').int.hold = 0.45;
+    slots.forEach(o => setHuman(o, true)); slots.forEach(o => o.g.visible = true);
+    P.hp = HW.D.hp; P.flash = true; G.spawn(24, 25, 'patrol'); G.dirty();
+    M.TARGETS[11] = [[30, 10]]; M.TARGETS[12] = [[30, 10]]; M.TARGETS[13] = [[27, 2]];
+    roomSeen = {}; vis.fill(0); S.msgs = []; renderMsgs();
+    if (DLC.cp >= 13) {                       // retry from the moment she has him on her shoulders
+      DLC.found = true; DLC.carry = true; slots[DLC.pick].g.visible = false; P.x = slots[DLC.pick].x + 1.0; P.z = slots[DLC.pick].z; look(Math.PI / 2, 0); setStage(13);
+      after(1.2, () => say(['\u2026Greta. Slow. I can\u2019t feel my legs.'], 'HANS'));
+    } else {
+      P.x = c(26); P.z = c(2); look(-Math.PI / 2, 0); setStage(11);
+      after(1.0, () => text('greta dont come in. it only goes one way', true));
+      after(4.0, () => say(['His phone is still on. It says he is in Cooler 2.', 'Nothing goes up the chute. So I am going down it.'], ''));
+      after(11, () => hint('CLICK \u2014 camera flash. It staggers him. Four charges, they come back slowly.', 9));
+    }
+    S.cp = 0;
+  }
+  function readTag(i) {
+    const no = ('000' + (i + 1)).slice(-4);
+    if (i !== DLC.pick) { noise(3); return showPaper('Ear tag, stapled through the film.\n\n#' + no + ' \u2014 61.2 KG \u2014 TOO LEAN\n\n\nCold. It has his jacket on. It has his hands.\nIt is not him. It is not him. It is not him.'); }
+    S.paperDone = () => { DLC.found = true; setStage(12); objective('That one. Cut him down. It will be loud.'); refreshInts(); say(['\u2026Gret\u2026?'], 'HANS'); };
+    showPaper('Ear tag, stapled through the film.\n\n#' + ('000' + (3 + store.get('deaths') + 1)).slice(-4) + ' \u2014 61.2 KG \u2014 AT WEIGHT\n\n\nWarm.\n\nThe film over the mouth moves in and out.');
+  }
+  function cutDown() {
+    DLC.carry = true; DLC.cp = 13; slots[DLC.pick].g.visible = false; A.bang(0.9, 0); A.rattle(0); G.hear(P.x, P.z, 60); setStage(13);
+    say(['Put him back. He is at weight.']); after(4, () => say(['\u2026Greta. I clocked in. I think I clocked in a lot.'], 'HANS'));
+    hint('You are carrying him. No running. No hiding. The flash is all you have.', 8);
+  }
+  function camFlash() {
+    if (P.hidden) return; if (DLC.flash <= 0) { A.dry(); return; }
+    DLC.flash--; S.muzzle = 0.14; S.white = 1; A.click(); A.keyBeep(2); noise(8);
+    const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    const hit = (x, z, r) => { const dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz) + 1e-5; return d < r && (dx * fx + dz * fz) / d > 0.75 && HW.los(P.x, P.z, x, z); };
+    if (G.active() && hit(G.x, G.z, 9)) { G.stagger(fx, fz, 2.8); G.kb = 0.6; }
+    if (ph.on && hit(ph.x, ph.z, 12)) { ph.on = false; A.whoosh(); }
+  }
+  function updDLC(dt) {
+    const g = $('gun'); if (!DLC.on) return;
+    if (DLC.flash < 4) { DLC.flashT += dt; if (DLC.flashT > 22) { DLC.flashT = 0; DLC.flash++; A.keyBeep(1); } }
+    g.style.display = 'block'; g.innerHTML = 'FLASH ' + [0, 1, 2, 3].map(i => '<b class="' + (i < DLC.flash ? '' : 'off') + '"></b>').join('');
+    if (S.white > 0) S.white -= dt * 3;
+    if (DLC.carry && S.stage === 13) { const Z = zoneAt(P.x, P.z); if (Z && Z.name === 'road' && tileOf(P.x) <= 26) dlcEnding(); if (Z && Z.name === 'chute' && !S.F.dch) { S.F.dch = true; say(['Up. Nothing goes up. We are going up.'], ''); } }
+  }
+  function dlcEnding() {
+    S.mode = 'end'; store.set('greta', 1); G.despawn(); unlockPtr(); $('stage').classList.remove('playing'); closeBook();
+    $('endTxt').innerHTML = 'GRETA\u2019S WALK<br><br>You carried him up the chute. He weighed what he always weighs. You checked.<br><br><span style="color:#c8b070">HANS: There were more of me in there.</span><br><span style="color:#8ab4d8">GRETA: I know. I read every tag.</span><br><br><span style="color:#9aa68a">The phone in his pocket buzzes once. Unknown number: Same time tomorrow.</span>';
+    $('end').classList.add('show');
+  }
+  HW.dbg_dlc = { DLC, startDLC, readTag, cutDown, camFlash };
   HW.game = {
     onSpotted() { if (!S.F.spotHint && S.stage >= 7) { S.F.spotHint = true; hint('HE SEES YOU. Break line of sight. Hide.' + (gun.built ? ' Or shoot.' : ''), 6); } },
     onLost() { },
@@ -381,12 +441,12 @@
     S.fade = clamp(1 - (t - 2.3) / 1.2, 0, 1);
     if (t > 3.8) showDead();
   }
-  const GRADES = ['TOO LEAN', 'TOO LEAN', 'TOO LEAN', 'CANNER', 'CANNER', 'CUTTER', 'CUTTER', 'UTILITY', 'COMMERCIAL', 'STANDARD', 'SELECT'];
+  const GRADES = ['TOO LEAN', 'TOO LEAN', 'TOO LEAN', 'CANNER', 'CANNER', 'CUTTER', 'CUTTER', 'UTILITY', 'COMMERCIAL', 'STANDARD', 'SELECT', 'TRESPASSER', 'TRESPASSER', 'A MATCHED PAIR'];
   function showDead() {
     store.set('deaths', store.get('deaths') + 1); S.mode = 'dead'; unlockPtr(); $('stage').classList.remove('playing'); A.grind(0);
     const no = 3 + store.get('deaths');
     $('deadNo').textContent = 'CARCASS #' + ('000' + no).slice(-4); $('deadGrade').textContent = 'GRADE: ' + GRADES[S.stage];
-    $('deadTxt').innerHTML = ['It never even got its coat off.', 'It got as far as the time clock.', 'It got as far as the dark.', 'It got as far as the cutting room.', 'It got as far as the kill floor.', 'It got as far as the cooler.', 'It ran. They all run, by then.', 'It knew where the keys were this time.', 'It had the keys in its hand.', 'It got the line running. It has never done that before.', 'It was almost out.'][S.stage] + '<br>Still 61.2. Send it home. Weigh it again tomorrow.';
+    $('deadTxt').innerHTML = ['It never even got its coat off.', 'It got as far as the time clock.', 'It got as far as the dark.', 'It got as far as the cutting room.', 'It got as far as the kill floor.', 'It got as far as the cooler.', 'It ran. They all run, by then.', 'It knew where the keys were this time.', 'It had the keys in its hand.', 'It got the line running. It has never done that before.', 'It was almost out.', 'This one came in the wrong way.', 'This one was reading the tags.', 'Two on one hook.'][S.stage] + (DLC.on ? '<br>He has never graded a sister before.' : '<br>Still 61.2. Send it home. Weigh it again tomorrow.');
     $('dead').classList.add('show');
   }
 
@@ -397,6 +457,7 @@
     if (fresh) { vis.fill(0); roomSeen = {}; S.msgs = []; renderMsgs(); Object.assign(gun, { r: false, b: false, s: false, built: false, loaded: 0, shells: 0, reloadT: 0 }); }
     else if (gun.built) { gun.loaded = 2; gun.shells = Math.max(gun.shells, 2); gun.reloadT = 0; }
     gunMesh.visible = gun.built;
+    Object.assign(DLC, { on: false, found: false, carry: false, flash: 4, flashT: 0 }); S.white = 0; slots.forEach(o => { o.g.visible = true; });
     Object.assign(BS, { powered: false, guardUp: false, plateT: 0, tilt: 0, inPit: false, done: false, kill: null, wasOn: false }); setPlate(false); guardMesh.rotation.z = 0; A.grind(0);
     for (const m of furnaceMesh.userData.mats) m.uniforms.uEmis.value = 0; steam.forEach(s => s.visible = false); gore.forEach(p => p.me.visible = false); shellBoxes.forEach(b => b.g.visible = true);
     for (const d of M.doors) { d.open = 0; d.want = 0; d.locked = d.locked0; d.autoT = null; d.int.hold = d.kind === 'gate' ? 0.45 : 0; }
@@ -478,6 +539,7 @@
     if (id === 'breaker') return openPanel();
     if (id === 'site1') return mopped(1); if (id === 'site2') return mopped(2); if (id === 'site3') return mopped(3);
     if (id === 'key') return takeKey();
+    if (id.indexOf('gtag') === 0) { const i = +id.slice(4); return DLC.found && i === DLC.pick ? cutDown() : readTag(i); }
     if (id === 'locker9') return locker9();
     if (id === 'part_b') return takePart('b'); if (id === 'part_s') return takePart('s');
     if (id === 'rbreaker') return startLine(); if (id === 'wheel') return guardRaised(); if (id === 'lever') return pullLever();
@@ -485,7 +547,7 @@
     if (id === 'voicemail') { A.keyBeep(1); return say(['“You have… one… saved message.”', '“This is Halloran. If you are the new cleaner — you are not new. Clock in. I will be along to weigh you.”'], 'MACHINE'); }
     if (id === 'tag') return showPaper('Ear tag, stapled through plastic film.\n\n#' + ('000' + (3 + store.get('deaths'))).slice(-4) + ' — 61.2 KG — TOO LEAN\n\n\nIt is still warm.');
     if (NOTES[id]) return showPaper(NOTES[id]);
-    if (id.indexOf('locker') === 0) { const L = M.lockers.find(l => l.id === id); return hide(L); }
+    if (id.indexOf('locker') === 0) { if (DLC.carry) { hint('Not with him on your back.', 3); return; } const L = M.lockers.find(l => l.id === id); return hide(L); }
   }
   function updInteract(dt) {
     const pr = $('prompt');
@@ -522,8 +584,8 @@
     let mx = 0, mz = 0; if (K.KeyW) mz += 1; if (K.KeyS) mz -= 1; if (K.KeyD) mx += 1; if (K.KeyA) mx -= 1;
     P.crawl = isCrawl(P.x, P.z); P.sneak = !!(K.KeyC || K.ControlLeft) && !P.crawl;
     const cranking = !!K.KeyR;
-    const run = !!(K.ShiftLeft || K.ShiftRight) && mz > 0 && !P.crawl && !P.sneak && !P.exhaust && !cranking;
-    let sp = P.crawl ? 1.6 : P.sneak ? 1.5 : run ? (P.hp < HW.D.hp ? 4.95 : 5.15) : cranking ? 2.1 : 3.15; if (P.boostT > 0) { P.boostT -= dt; sp *= 1.14; } if (P.slowT > 0) { P.slowT -= dt; sp *= 0.55; }
+    const run = !!(K.ShiftLeft || K.ShiftRight) && mz > 0 && !P.crawl && !P.sneak && !P.exhaust && !cranking && !DLC.carry;
+    let sp = P.crawl ? 1.6 : P.sneak ? 1.5 : run ? (P.hp < HW.D.hp ? 4.95 : 5.15) : cranking ? 2.1 : 3.15; if (P.boostT > 0) { P.boostT -= dt; sp *= 1.14; } if (P.slowT > 0) { P.slowT -= dt; sp *= 0.55; } if (DLC.carry) sp = Math.min(sp, 2.45);
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw), rx = Math.cos(P.yaw), rz = -Math.sin(P.yaw);
     let tx = fx * mz + rx * mx, tz = fz * mz + rz * mx; const tl = Math.hypot(tx, tz); if (tl > 0) { tx = tx / tl * sp; tz = tz / tl * sp; }
     P.vx += (tx - P.vx) * Math.min(1, dt * 11); P.vz += (tz - P.vz) * Math.min(1, dt * 11);
@@ -685,7 +747,7 @@
   function update(dt) {
     S.t += dt; S.frame = (S.frame || 0) + 1;
     for (let i = S.timers.length - 1; i >= 0; i--) { const t = S.timers[i]; t.t -= dt; if (t.t <= 0) { S.timers.splice(i, 1); t.fn(); } }
-    updPlayer(dt); updDoors(dt); updInteract(dt); G.update(dt); updTriggers(dt); updSanity(dt); updSubs(dt); updCrumbs(dt); updGun(dt); updBoss(dt);
+    updPlayer(dt); updDoors(dt); updInteract(dt); G.update(dt); updTriggers(dt); updSanity(dt); updSubs(dt); updCrumbs(dt); updGun(dt); updBoss(dt); updDLC(dt);
     if (S.book) { S.bkT = (S.bkT || 0) - dt; if (S.bkT <= 0) { S.bkT = 0.3; drawSketch(); } }
     let pw = S.power ? 1 : 0; if (S.power) { if (S.flickT > 0) { S.flickT -= dt; pw = Math.random() < 0.45 ? 0.1 : 1; } else if (Math.sin(S.t * 0.83) * Math.sin(S.t * 2.17) > 0.93) pw = Math.random() < 0.5 ? 0.35 : 1; if (S.F.frzOff) pw = 0; }
     U.uPower.value += (pw - U.uPower.value) * Math.min(1, dt * 26);
@@ -714,7 +776,7 @@
     else if (BS.powered) { const f = BS.kill ? (Math.sin(S.t * 30) > 0 ? 2.6 : 0.8) : 1.3 + Math.sin(S.t * 11) * 0.2 + Math.sin(S.t * 27) * 0.12; d1.set(M.hopper.x - 1.4, 1.5, M.hopper.z + 0.6); c1.set(f * 1.5, f * (BS.kill ? 0.15 : 0.6), f * 0.12); }
     else { const rv = G.state === 'stand' && G.active() ? (Math.sin(S.t * 23) > -0.3 ? 1 : 0.2) : 0, rd = Math.hypot(P.x - G.x, P.z - G.z) + 1e-4; d1.set(G.x + (P.x - G.x) / rd * 0.9, 2.3, G.z + (P.z - G.z) / rd * 0.9); c1.set(2.2 * rv, 0.16 * rv, 0.1 * rv); }
     const fear = clamp(Math.max(S.chase, S.ins * 0.75, G.active() && G.dist < 10 ? 1 - G.dist / 12 : 0, P.hp < HW.D.hp ? 0.3 : 0), 0, 1);
-    PU.uIns.value = S.ins; PU.uChase.value = S.chase; PU.uFade.value = S.fade; PU.uCold.value = S.cold * 0.7; PU.uFlash.value = Math.max(0, PU.uFlash.value - dt * 2.2); PU.uPulse.value = 0.5 + 0.5 * Math.sin(S.t * (5 + 6 * fear));
+    PU.uIns.value = S.ins; PU.uChase.value = S.chase; PU.uFade.value = S.fade * (1 + Math.max(0, S.white || 0) * 2.2); PU.uCold.value = S.cold * 0.7; PU.uFlash.value = Math.max(0, PU.uFlash.value - dt * 2.2); PU.uPulse.value = 0.5 + 0.5 * Math.sin(S.t * (5 + 6 * fear));
     const scr = G.active() && (G.state === 'patrol' || G.state === 'investigate' || G.state === 'search') && G.speed > 0.2 ? clamp(1 - G.dist / 17, 0, 1) : 0, pn = G.active() ? HW.pan(G.x, G.z) : _pan;
     A.update(dt, { power: U.uPower.value, outdoor: out, cold, ins: S.ins, fear, chase: S.chase, scrape: scr * (G.active() ? pn.gain + 0.2 : 0), scrapePan: pn.pan, tired: clamp(1 - P.stam / 70, 0, 1), dead: S.mode === 'dead' || S.mode === 'title' || S.mode === 'end' || S.mode === 'story' });
     updFx(dt);
@@ -756,7 +818,7 @@
       if (S.mode !== 'play') return;
       if (e.code === 'Tab' || e.code === 'KeyM') { if (S.book) closeBook(); else openBook(); return; }
       if (e.code === 'KeyF' && !P.hidden) { P.flash = !P.flash; A.click(); }
-      if (e.code === 'KeyX') fire();
+      if (e.code === 'KeyX') { if (DLC.on) camFlash(); else fire(); }
       if (e.code === 'KeyE') { if (P.hidden) unhide(); else if (S.cur && !S.cur.hold) useInt(S.cur); }
     });
     addEventListener('keyup', e => { K[e.code] = false; });
@@ -771,13 +833,14 @@
     $('view').addEventListener('mousedown', e => {
       if (S.mode !== 'play' || e.button !== 0) return;
       if (document.pointerLockElement !== $('view') && !S.nolock) { lockPtr(); return; }
-      if (P.hidden) return; if (gun.built) fire(); else { P.flash = !P.flash; A.click(); }
+      if (P.hidden) return; if (DLC.on) camFlash(); else if (gun.built) fire(); else { P.flash = !P.flash; A.click(); }
     });
     $('story').addEventListener('mousedown', () => nextStory());
     document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== $('view') && S.mode === 'play' && !S.nolock) pause(true); });
     document.addEventListener('pointerlockerror', () => { S.nolock = true; });
     $('start').onclick = () => startStory();
-    $('again').onclick = () => { resetRun(S.cp); play(); };
+    $('again').onclick = () => { if (DLC.on) { const cp = DLC.cp, pk = DLC.pick; startDLC(cp); if (cp >= 13) { slots[DLC.pick].g.visible = true; DLC.pick = pk; slots[pk].g.visible = false; P.x = slots[pk].x + 1.0; P.z = slots[pk].z; } } else resetRun(S.cp); play(); };
+    $('dlc').onclick = () => { A.init(); startDLC(11); play(); };
     $('resume').onclick = () => pause(false);
     const toTitle = () => { for (const id of ['pause', 'end', 'dead']) $(id).classList.remove('show'); $('nightTxt').textContent = 'NIGHT ' + night(); $('title').classList.add('show'); $('stage').classList.remove('playing'); S.mode = 'title'; A.grind(0); };
     $('restart').onclick = toTitle; $('endBtn').onclick = toTitle;
@@ -801,6 +864,6 @@
     }));
   });
   // test hooks
-  HW.dbg = { ph, eyes, gun, BS, DIFF, start(st, diff) { if (diff) setDiff(diff); resetRun(st || 0, true); play(); }, tp(tx, tz, yaw) { P.x = c(tx); P.z = c(tz); if (yaw !== undefined) look(yaw); }, look, give() { gun.r = gun.b = gun.s = gun.built = false; takePart('r'); takePart('b'); takePart('s'); }, K, kp: kpPress, sw(i) { SW[i] = !SW[i]; drawSW(); }, throwMain, fire, story: nextStory,
+  HW.dbg = { ph, eyes, gun, BS, DIFF, DLC, startDLC(st) { startDLC(st || 11); play(); }, start(st, diff) { if (diff) setDiff(diff); resetRun(st || 0, true); play(); }, tp(tx, tz, yaw) { P.x = c(tx); P.z = c(tz); if (yaw !== undefined) look(yaw); }, look, give() { gun.r = gun.b = gun.s = gun.built = false; takePart('r'); takePart('b'); takePart('s'); }, K, kp: kpPress, sw(i) { SW[i] = !SW[i]; drawSW(); }, throwMain, fire, story: nextStory,
     state() { return { mode: S.mode, stage: S.stage, x: +(P.x / T).toFixed(2), z: +(P.z / T).toFixed(2), hp: P.hp, san: Math.round(S.san), batt: Math.round(P.batt), g: G.state, gx: +(G.x / T).toFixed(1), gz: +(G.z / T).toFixed(1), gd: G.dist && +G.dist.toFixed(1), gun: gun.built ? gun.loaded + '+' + gun.shells : (gun.r ? 'r' : '') + (gun.b ? 'b' : '') + (gun.s ? 's' : ''), boss: (BS.powered ? 'P' : '') + (BS.guardUp ? 'G' : '') + (BS.inPit ? 'I' : '') + (BS.done ? 'D' : '') }; } };
 })();
