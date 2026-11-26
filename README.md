@@ -1,6 +1,6 @@
 # HANGING WEIGHT
 
-**Play it in your browser:** https://tsunamichess.itch.io/hanging-weight
+**Play it in your browser:** https://advaithsajith.github.io/hanging-weight/ (or on itch.io: https://tsunamichess.itch.io/hanging-weight)
 
 A short PS1-style first-person horror game: Hansel and Gretel in a slaughterhouse. You are Hans, a
 night cleaner sent alone into a closed meat-packing plant. Your flashlight keeps you sane and gives

@@ -54,7 +54,7 @@
   function garble(t) { const k = Math.max(0, S.ins - 0.5) * 0.35; if (k <= 0) return t; let o = ''; for (let i = 0; i < t.length; i++) o += (t[i] !== ' ' && Math.random() < k) ? '▒▓#%/'[Math.floor(Math.random() * 5)] : t[i]; return o; }
   function updSubs(dt) {
     if (S.subT > 0) { S.subT -= dt; if (S.subT <= 0) $('sub').innerHTML = ''; else if (S.ins > 0.55 && S.subCur && Math.random() < 0.12) renderSub(); }
-    else if (S.subQ.length) { S.subCur = S.subQ.shift(); S.subT = 1.9 + S.subCur.text.length * 0.05; renderSub(); const n = Math.min(26, 4 + Math.floor(S.subCur.text.length / 4)); if (S.subCur.who === 'WES') A.radio(n); else if (S.subCur.who === 'GRETA') A.phone(n); }
+    else if (S.subQ.length) { S.subCur = S.subQ.shift(); S.subT = (1.9 + S.subCur.text.length * 0.05) * (S.subQ.length > 3 ? 0.5 : S.subQ.length > 1 ? 0.72 : 1); renderSub(); const n = Math.min(26, 4 + Math.floor(S.subCur.text.length / 4)); if (S.subCur.who === 'WES') A.radio(n); else if (S.subCur.who === 'GRETA') A.phone(n); }
     if (S.hintT > 0) { S.hintT -= dt; if (S.hintT <= 0) $('hint').style.opacity = 0; }
     if (S.objT > 0) { S.objT -= dt; if (S.objT <= 0) $('obj').style.opacity = 0.5; }
     if (S.toastT > 0) { S.toastT -= dt; if (S.toastT <= 0) $('toast').style.opacity = 0; }
