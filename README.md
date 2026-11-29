@@ -64,3 +64,6 @@ carry. Test with `HW.dbg.startDLC(11)` or `HW.dbg.startDLC(13)`.
 Credits: see CREDITS.md.
 
 Licence: see LICENSE (view and play only; third-party parts keep their own licences, listed in CREDITS.md).
+
+## Windows download
+`HangingWeight-win64.exe` on the [releases page](https://github.com/advaithsajith/hanging-weight/releases) runs the same game in its own window. It needs Microsoft Edge or Chrome, installs nothing, and is not code-signed, so Windows SmartScreen will ask before the first run.
